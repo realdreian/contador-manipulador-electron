@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contador de Caracteres</title>
+
+  <!-- =====================================================
+       IMPORTAÇÃO DE FONTE
+       Usamos 'Space Mono' para dar um visual de terminal/dev
+       e 'Inter' para textos de apoio.
+  ===================================================== -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* =====================================================
+       VARIÁVEIS GLOBAIS (Design Tokens)
+       Centralizamos cores e tamanhos aqui para facilitar
+       ajustes futuros — só muda em um lugar.
+    ===================================================== */
+    :root {
+      --bg-page:       #0d0f14;       /* fundo geral da página */
+      --bg-card:       #161a22;       /* fundo do card principal */
+      --bg-input:      #1e2330;       /* fundo do campo de texto */
+      --border:        #2a2f3d;       /* borda padrão */
+      --accent:        #4f8ef7;       /* azul principal */
+      --accent-hover:  #3a7aed;       /* azul ao passar o mouse */
+      --danger:        #e05555;       /* vermelho de alerta (limite) */
+      --warning:       #e09a30;       /* laranja de atenção (~80%) */
+      --text-main:     #e8eaf2;       /* texto principal */
+      --text-muted:    #5a6078;       /* texto secundário/apagado */
+      --radius:        10px;          /* arredondamento padrão */
+      --limit:         200;           /* limite de caracteres (também usado no JS) */
+    }
+
+    /* =====================================================
+       RESET E BASE
+    ===================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      /* Centraliza todo o conteúdo na tela (bônus) */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background-color: var(--bg-page);
+      font-family: 'Inter', sans-serif;
+      color: var(--text-main);
+
+      /* Impede seleção de texto acidental ao clicar nos botões */
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    /* =====================================================
+       CARD PRINCIPAL
+    ===================================================== */
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.5rem 2rem;
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    /* =====================================================
+       CABEÇALHO / TÍTULO
+    ===================================================== */
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.25rem;
+    }
+
+    /* Ícone decorativo ao lado do título */
+    .card-header .icon {
+      width: 36px;
+      height: 36px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-family: 'Space Mono', monospace; /* fonte estilo terminal */
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+
+    h1 span {
+      color: var(--accent); /* destaque na palavra "Caracteres" */
+    }
+
+    /* =====================================================
+       CAMPO DE TEXTO
+    ===================================================== */
+    #input {
+      width: 100%;
+      padding: 0.85rem 1rem;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-main);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s ease;
+
+      /* Permite que o usuário selecione texto no input */
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    /* Borda azul ao focar no campo */
+    #input:focus {
+      border-color: var(--accent);
+    }
+
+    /* Cor do placeholder */
+    #input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* =====================================================
+       BARRA DE PROGRESSO
+       Mostra visualmente quanto do limite foi usado.
+    ===================================================== */
+    .progress-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 6px;
+      background: var(--bg-input);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    /* Preenchimento que cresce conforme o usuário digita */
+    #progressBar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.15s ease, background-color 0.3s ease;
+    }
+
+    /* =====================================================
+       ÁREA DO CONTADOR
+       Exibe a contagem atual e o limite máximo.
+    ===================================================== */
+    .counter-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    #resultado {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      transition: color 0.3s ease;
+    }
+
+    /* Classe aplicada via JS quando ~80% do limite é atingido */
+    #resultado.warning {
+      color: var(--warning);
+    }
+
+    /* Classe aplicada via JS quando o limite máximo é atingido */
+    #resultado.danger {
+      color: var(--danger);
+      animation: pulse 0.4s ease; /* pequena pulsada no limite */
+    }
+
+    /* Animação de pulso no contador ao atingir o limite */
+    @keyframes pulse {
+      0%   { transform: scale(1); }
+      50%  { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    /* Texto secundário com o limite máximo */
+    .limit-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-family: 'Space Mono', monospace;
+    }
+
+    /* =====================================================
+       BOTÃO LIMPAR
+    ===================================================== */
+    #btnlimpar {
+      width: 100%;
+      padding: 0.8rem 1rem;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+
+      /* Transições suaves para hover e clique */
+      transition: background 0.2s ease,
+                  border-color 0.2s ease,
+                  color 0.2s ease,
+                  transform 0.1s ease;
+    }
+
+    /* Efeito ao passar o mouse */
+    #btnlimpar:hover {
+      background: var(--bg-input);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Animação de "apertar" ao clicar (bônus) */
+    #btnlimpar:active {
+      transform: scale(0.97);
+    }
+
+    /* =====================================================
+       MENU DE CONTEXTO CUSTOMIZADO (bônus)
+       Aparece ao clicar com botão direito dentro do card.
+    ===================================================== */
+    #contextMenu {
+      position: fixed;       /* posição relativa à janela */
+      display: none;         /* escondido por padrão */
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.4rem 0;
+      z-index: 9999;
+      min-width: 160px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+
+      /* Pequena animação de entrada */
+      animation: fadeIn 0.12s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cada item do menu de contexto */
+    .ctx-item {
+      padding: 0.5rem 1rem;
+      font-size: 0.88rem;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: background 0.15s ease;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .ctx-item:hover {
+      background: var(--bg-input);
+    }
+
+    /* Separador visual entre grupos de itens */
+    .ctx-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 0.3rem 0;
+    }
+
+    /* Item de ação destrutiva (ex: limpar) */
+    .ctx-item.danger {
+      color: var(--danger);
+    }
+
+    /* =====================================================
+       RODAPÉ DO CARD
+    ===================================================== */
+    .card-footer {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: 0.25rem;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- =====================================================
+       CARD PRINCIPAL DA APLICAÇÃO
+  ===================================================== -->
+  <div class="card">
+
+    <!-- Cabeçalho com ícone e título -->
+    <div class="card-header">
+      <div class="icon">⌨️</div>
+      <h1>Contador de <span>Caracteres</span></h1>
+    </div>
+
+    <!-- Campo de entrada de texto -->
+    <input
+      id="input"
+      type="text"
+      placeholder="Digite seu texto aqui..."
+      maxlength="200"
+    />
+    <!--
+      maxlength="200" impede fisicamente digitar além do limite.
+      O JS ainda cuida de exibir o alerta visual antes disso.
+    -->
+
+    <!-- Área do contador e barra de progresso -->
+    <div class="progress-wrapper">
+
+      <!-- Linha com contador atual e label do limite -->
+      <div class="counter-row">
+        <div id="resultado">Total: 0</div>
+        <div class="limit-label">Limite: 200</div>
+      </div>
+
+      <!-- Barra de progresso visual -->
+      <div class="progress-bar-bg">
+        <div id="progressBar"></div>
+      </div>
+
+    </div>
+
+    <!-- Botão de limpar -->
+    <button id="btnlimpar">🗑 Limpar</button>
+
+    <div class="card-footer">clique direito para mais opções</div>
+
+  </div>
+
+  <!-- =====================================================
+       MENU DE CONTEXTO (bônus)
+       Renderizado fora do card para não ser cortado pela borda.
+  ===================================================== -->
+  <div id="contextMenu">
+    <div class="ctx-item" id="ctx-copy">📋 Copiar texto</div>
+    <div class="ctx-item" id="ctx-paste">📌 Colar</div>
+    <div class="ctx-divider"></div>
+    <div class="ctx-item danger" id="ctx-clear">🗑 Limpar campo</div>
+  </div>
+
+
+  <script>
+    /* =====================================================
+       SELEÇÃO DOS ELEMENTOS DO DOM
+       Guardamos as referências em constantes para não
+       precisar buscar no DOM toda vez que uma função roda.
+    ===================================================== */
+    const inputTexto   = document.getElementById('input');
+    const btnLimpar    = document.getElementById('btnlimpar');
+    const resultado    = document.getElementById('resultado');
+    const progressBar  = document.getElementById('progressBar');
+    const contextMenu  = document.getElementById('contextMenu');
+
+    /* Limite máximo de caracteres */
+    const LIMITE = 200;
+
+    /* =====================================================
+       FUNÇÃO: contadorCaracteres
+       Chamada toda vez que o usuário digita algo.
+       Atualiza o texto do contador, a barra de progresso
+       e as classes de cor (normal / warning / danger).
+    ===================================================== */
+    function contadorCaracteres() {
+      const total      = inputTexto.value.length;
+      const porcentagem = (total / LIMITE) * 100;
+
+      /* Atualiza o texto do contador */
+      resultado.textContent = `Total: ${total}`;
+
+      /* Atualiza a largura da barra de progresso */
+      progressBar.style.width = `${porcentagem}%`;
+
+      /* --- Lógica de cor da barra e do contador --- */
+
+      /* Remove classes anteriores antes de adicionar a correta */
+      resultado.classList.remove('warning', 'danger');
+      progressBar.style.backgroundColor = '';
+
+      if (total >= LIMITE) {
+        /* Limite atingido → vermelho */
+        resultado.classList.add('danger');
+        progressBar.style.backgroundColor = 'var(--danger)';
+      } else if (porcentagem >= 80) {
+        /* Mais de 80% usado → laranja de atenção */
+        resultado.classList.add('warning');
+        progressBar.style.backgroundColor = 'var(--warning)';
+      }
+      /* Abaixo de 80% → permanece o azul padrão (var(--accent)) definido no CSS */
+    }
+
+    /* =====================================================
+       FUNÇÃO: limparCampo
+       Chamada ao clicar no botão "Limpar".
+
+       ✅ BUG CORRIGIDO:
+       A versão original tinha a função declarada mas
+       o addEventListener não estava associando corretamente
+       (o id do botão no HTML era 'btnlimpar' mas o JS
+       buscava 'limpar'). Aqui tudo está consistente.
+
+       Além disso, após limpar o campo, chamamos
+       contadorCaracteres() para zerar o contador e
+       resetar a barra de progresso.
+    ===================================================== */
+    function limparCampo() {
+      inputTexto.value = '';    /* esvazia o campo */
+      contadorCaracteres();     /* atualiza contador → volta para 0 */
+      inputTexto.focus();       /* devolve o foco ao campo após limpar */
+    }
+
+    /* =====================================================
+       MENU DE CONTEXTO (clique direito) — bônus
+    ===================================================== */
+
+    /* Abre o menu na posição do clique */
+    document.addEventListener('contextmenu', (e) => {
+      e.preventDefault();                          /* bloqueia menu nativo do navegador */
+      contextMenu.style.left = `${e.clientX}px`;  /* posição horizontal */
+      contextMenu.style.top  = `${e.clientY}px`;  /* posição vertical */
+      contextMenu.style.display = 'block';
+    });
+
+    /* Fecha o menu ao clicar em qualquer lugar fora dele */
+    document.addEventListener('click', () => {
+      contextMenu.style.display = 'none';
+    });
+
+    /* Ação: Copiar texto do input */
+    document.getElementById('ctx-copy').addEventListener('click', () => {
+      if (inputTexto.value) {
+        navigator.clipboard.writeText(inputTexto.value);
+      }
+    });
+
+    /* Ação: Colar texto da área de transferência no input */
+    document.getElementById('ctx-paste').addEventListener('click', async () => {
+      try {
+        const texto = await navigator.clipboard.readText();
+        /* Respeita o limite ao colar */
+        inputTexto.value = texto.slice(0, LIMITE);
+        contadorCaracteres();
+      } catch {
+        /* Permissão de leitura da área de transferência negada — ignora */
+      }
+    });
+
+    /* Ação: Limpar (mesmo que o botão principal) */
+    document.getElementById('ctx-clear').addEventListener('click', limparCampo);
+
+    /* =====================================================
+       EVENTOS PRINCIPAIS
+       Conecta as funções aos elementos do DOM.
+    ===================================================== */
+
+    /* Escuta digitação no campo → atualiza contador em tempo real */
+    inputTexto.addEventListener('input', contadorCaracteres);
+
+    /* Clique no botão Limpar → limpa campo e zera contador */
+    btnLimpar.addEventListener('click', limparCampo);
+  </script>
+
+</body>
+</html>
